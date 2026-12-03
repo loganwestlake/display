@@ -438,6 +438,7 @@
     const BURN_IN_SHIFT_PX  = 8;       // how far the clock may drift
     const BURN_IN_EVERY_MS  = 60_000;  // drift once a minute
     const FALLBACK_DELAY_MS = 1500;    // wait for an app before opening its website
+    const AUTO_FULLSCREEN   = true;    // go full screen on the first tap (and again if it's exited)
 
     /* Clock colour through the day (used when "Warm at night" is on).
        Each stop is [hour, colour]; colours blend smoothly between stops. */
@@ -709,6 +710,31 @@
     document.addEventListener('pointerdown', () => acquireWake(), { once: true }); // iOS wants a tap first
 
     /* ==================================================================
+       AUTO FULL SCREEN
+       Browsers only allow full screen right after a tap or key press, so
+       the page tries on load (kiosk browsers allow it) and then on every
+       tap until it's full screen. If you exit full screen, the next tap
+       brings it back. Set AUTO_FULLSCREEN = false to turn this off.
+       Launching from the home-screen icon is already full screen.
+       ================================================================== */
+    const isFullscreen = () =>
+      !!(document.fullscreenElement || document.webkitFullscreenElement) ||
+      matchMedia('(display-mode: fullscreen)').matches;
+
+    function enterFullscreen() {
+      if (!AUTO_FULLSCREEN || isFullscreen()) return;
+      const el = document.documentElement;
+      const request = el.requestFullscreen || el.webkitRequestFullscreen;
+      if (!request) return;                       // e.g. iPhone Safari: use Add to Home Screen
+      try {
+        const result = request.call(el, { navigationUI: 'hide' });
+        if (result && result.catch) result.catch(() => {});
+      } catch { /* not allowed yet; the next tap will try again */ }
+    }
+    document.addEventListener('pointerdown', enterFullscreen, true);
+    document.addEventListener('keydown', enterFullscreen, true);
+
+    /* ==================================================================
        OPEN APPS — try the app, fall back to the website
        ================================================================== */
     function openApp(app) {
@@ -886,6 +912,7 @@
     renderControls();
     acquireWake();
     installManifest();
+    enterFullscreen();
   })();
   </script>
 </body>
